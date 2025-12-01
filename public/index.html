@@ -9,7 +9,8 @@
     #qr { margin-top: 1rem; }
     .hidden { display: none; }
     input { padding: 0.3rem; }
-    button { padding: 0.4rem 0.7rem; }
+    button { padding: 0.4rem 0.7rem; margin-right: 0.5rem; }
+    #pinSection { margin-top: 1rem; }
   </style>
 </head>
 <body>
@@ -18,20 +19,19 @@
   <p>This page simulates transferring a session ID from one device to another using PartyKit.</p>
 
   <div>
-    <button id="generate">Generate Join Link</button>
+    <button id="generate">Generate Transfer Link</button>
+    <button id="showPinBtn">Have a PIN?</button>
+
     <div id="linkArea" class="hidden">
-      <p><strong>Join URL:</strong> <span id="joinUrl"></span></p>
+      <p><strong>Transfer URL:</strong> <span id="joinUrl"></span></p>
       <canvas id="qr"></canvas>
     </div>
-  </div>
 
-  <hr />
-
-  <div>
-    <h2>Join from Another Device</h2>
-    <input id="pinInput" placeholder="Enter PIN" />
-    <button id="joinByPin">Join</button>
-    <p id="status"></p>
+    <div id="pinSection" class="hidden">
+      <input id="pinInput" placeholder="Enter PIN" />
+      <button id="joinByPin">Initiate Transfer</button>
+      <p id="status"></p>
+    </div>
   </div>
 
   <script type="module">
@@ -42,9 +42,11 @@
     const PARTY = "transfer";       // remove if using default party
 
     const generateBtn = document.getElementById('generate');
-    const joinUrlSpan = document.getElementById('joinUrl');
+    const showPinBtn = document.getElementById('showPinBtn');
     const linkArea = document.getElementById('linkArea');
+    const joinUrlSpan = document.getElementById('joinUrl');
     const qrCanvas = document.getElementById('qr');
+    const pinSection = document.getElementById('pinSection');
     const pinInput = document.getElementById('pinInput');
     const joinByPin = document.getElementById('joinByPin');
     const status = document.getElementById('status');
@@ -128,11 +130,17 @@
 
     joinByPin.onclick = () => joinToRoom(pinInput.value.trim());
 
+    // --- SHOW PIN INPUT ---
+    showPinBtn.onclick = () => {
+      pinSection.classList.remove('hidden');
+    };
+
     // --- AUTO JOIN IF URL HAS ?pin= ---
     const params = new URLSearchParams(window.location.search);
     const urlPin = params.get("pin");
     if (urlPin) {
-      pinInput.value = urlPin; // optional: prefill input
+      pinSection.classList.remove('hidden'); // show input/status
+      pinInput.value = urlPin; // optional pre-fill
       joinToRoom(urlPin);
     }
   </script>
