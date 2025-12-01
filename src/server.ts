@@ -12,8 +12,3 @@ export default class TransferParty {
     });
   }
 }
-
-// If using named parties, must export mapping:
-export const parties = {
-  transfer: TransferParty,
-};

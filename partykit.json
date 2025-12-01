@@ -3,9 +3,6 @@
   "name": "partykit-teleport-session",
   "main": "src/server.ts",
   "compatibilityDate": "2025-12-01",
-  "parties": {
-    "transfer": "src/transfer.ts"
-  },
   "serve": {
     "path": "public",
     "build": "src/client.ts"
