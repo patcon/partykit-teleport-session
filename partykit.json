@@ -11,5 +11,9 @@
         "__PARTYKIT_HOST__": "'partykit-teleport-session.patcon.partykit.dev'"
       }
     }
+  },
+  "build": {
+    "command": "node scripts/build-with-cachebust.js",
+    "watch": "src"
   }
 }
