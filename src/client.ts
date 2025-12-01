@@ -2,8 +2,10 @@ import PartySocket from "https://cdn.jsdelivr.net/npm/partysocket/+esm";
 import QRCode from "https://cdn.jsdelivr.net/npm/qrcode/+esm";
 
 // Host and party configuration
-const HOST = window.location.hostname === 'localhost' ? 'localhost:1999' : __PARTYKIT_HOST__;
-const PARTY = "main";           // change if using a non-default party
+const HOST = ['localhost', '127.0.0.1'].some(element => window.location.hostname.includes(element))
+  ? 'localhost:1999'
+  : __PARTYKIT_HOST__;
+const PARTY = "main"; // change if using a non-default party
 
 // DOM elements
 const generateBtn = document.getElementById('generate') as HTMLButtonElement;
@@ -19,14 +21,31 @@ const status = document.getElementById('status') as HTMLParagraphElement;
 let senderWs: PartySocket | null = null;
 let myPin: string | null = null;
 
+// --- HELPERS ---
 function randomPin(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
+
+// Simple UUID v4 generator
+function generateUUID(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = crypto.getRandomValues(new Uint8Array(1))[0] % 16;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+// --- Generate session ID immediately on page load ---
+const mySessionId = generateUUID();
+const sessionIdSpan = document.getElementById('sessionId') as HTMLSpanElement;
+sessionIdSpan.textContent = mySessionId;
+console.log("Host session ID:", mySessionId);
 
 // --- SENDER FLOW ---
 generateBtn.onclick = async () => {
   myPin = randomPin();
   const url = `${location.origin}${location.pathname}?pin=${myPin}`;
+
   joinUrlSpan.textContent = url;
   linkArea.classList.remove('hidden');
 
@@ -50,10 +69,10 @@ generateBtn.onclick = async () => {
     console.log("[Sender] got message:", msg);
 
     if (msg.type === "request_session") {
-      console.log("[Sender] sending session payload back");
+      console.log("[Sender] sending session payload back:", mySessionId);
       senderWs!.send(JSON.stringify({
         type: "session_payload",
-        payload: { sessionId: "ABC-123-EXAMPLE" }
+        payload: { sessionId: mySessionId }
       }));
     }
   });

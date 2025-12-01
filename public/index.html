@@ -11,6 +11,10 @@
 
   <p>This page simulates transferring a session ID from one device to another using PartyKit.</p>
 
+<div id="sessionInfo">
+  <p><strong>Session ID:</strong> <span id="sessionId"></span></p>
+</div>
+
   <div>
     <button id="generate">Generate Transfer Link</button>
     <button id="showPinBtn">Have a PIN?</button>
@@ -27,7 +31,6 @@
     </div>
   </div>
 
-  <!-- Load client.ts as module -->
   <script type="module" src="./dist/client.js"></script>
 </body>
 </html>
