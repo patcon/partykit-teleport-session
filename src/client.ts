@@ -2,7 +2,7 @@ import PartySocket from "https://cdn.jsdelivr.net/npm/partysocket/+esm";
 import QRCode from "https://cdn.jsdelivr.net/npm/qrcode/+esm";
 
 // Host and party configuration
-const HOST = "localhost:1999"; // PartyKit dev server
+const HOST = window.location.hostname === 'localhost' ? 'localhost:1999' : __PARTYKIT_HOST__;
 const PARTY = "main";           // change if using a non-default party
 
 // DOM elements
