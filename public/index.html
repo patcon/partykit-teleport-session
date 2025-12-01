@@ -1,29 +1,140 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, shrink-to-fit=no"
-    />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <title>PartyKit: Everything's better with friends!</title>
-    <!-- Favicon -->
-    <link rel="icon" href="/favicon.ico" sizes="any" />
-    <!-- Primary Meta Tags -->
-    <meta name="title" content="PartyKit" />
-    <meta name="description" content="Everything's better with friends!" />
-    <meta name="author" content="PartyKit" />
-    <!-- Theme Colour -->
-    <meta name="theme-color" content="#ffffff" />
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PartyKit Session Transfer Test</title>
+  <style>
+    body { font-family: sans-serif; padding: 1rem; }
+    #qr { margin-top: 1rem; }
+    .hidden { display: none; }
+    input { padding: 0.3rem; }
+    button { padding: 0.4rem 0.7rem; }
+  </style>
+</head>
+<body>
+  <h1>Session Transfer Test (PartyKit)</h1>
 
-    <link rel="stylesheet" href="/normalize.css" />
-    <link rel="stylesheet" href="/dist/client.css" />
-  </head>
-  <body>
-    <div id="app">
-      <h1>🎈 Welcome to PartyKit!</h1>
+  <p>This page simulates transferring a session ID from one device to another using PartyKit.</p>
+
+  <div>
+    <button id="generate">Generate Join Link</button>
+    <div id="linkArea" class="hidden">
+      <p><strong>Join URL:</strong> <span id="joinUrl"></span></p>
+      <canvas id="qr"></canvas>
     </div>
-    <script type="module" src="/dist/client.js"></script>
-  </body>
+  </div>
+
+  <hr />
+
+  <div>
+    <h2>Join from Another Device</h2>
+    <input id="pinInput" placeholder="Enter PIN" />
+    <button id="joinByPin">Join</button>
+    <p id="status"></p>
+  </div>
+
+  <script type="module">
+    import PartySocket from "https://cdn.jsdelivr.net/npm/partysocket/+esm";
+    import QRCode from "https://cdn.jsdelivr.net/npm/qrcode/+esm";
+
+    const HOST = "localhost:1999"; // PartyKit dev server
+    const PARTY = "transfer";       // remove if using default party
+
+    const generateBtn = document.getElementById('generate');
+    const joinUrlSpan = document.getElementById('joinUrl');
+    const linkArea = document.getElementById('linkArea');
+    const qrCanvas = document.getElementById('qr');
+    const pinInput = document.getElementById('pinInput');
+    const joinByPin = document.getElementById('joinByPin');
+    const status = document.getElementById('status');
+
+    let senderWs = null;
+    let myPin = null;
+
+    function randomPin() {
+      return Math.floor(100000 + Math.random() * 900000).toString();
+    }
+
+    // --- SENDER FLOW ---
+    generateBtn.onclick = async () => {
+      myPin = randomPin();
+      const url = `${location.origin}${location.pathname}?pin=${myPin}`;
+      joinUrlSpan.textContent = url;
+      linkArea.classList.remove('hidden');
+
+      await QRCode.toCanvas(qrCanvas, url);
+
+      console.log("Connecting as sender, room:", myPin);
+
+      if (senderWs) senderWs.close();
+      senderWs = new PartySocket({
+        host: HOST,
+        room: myPin,
+        party: PARTY
+      });
+
+      senderWs.addEventListener('open', () => {
+        console.log("[Sender] Connected to room:", myPin);
+      });
+
+      senderWs.addEventListener('message', (evt) => {
+        const msg = JSON.parse(evt.data);
+        console.log("[Sender] got message:", msg);
+
+        if (msg.type === "request_session") {
+          console.log("[Sender] sending session payload back");
+          senderWs.send(JSON.stringify({
+            type: "session_payload",
+            payload: { sessionId: "ABC-123-EXAMPLE" }
+          }));
+        }
+      });
+
+      senderWs.addEventListener('close', () => {
+        console.log("[Sender] Connection closed");
+      });
+    };
+
+    // --- RECEIVER FLOW ---
+    function joinToRoom(pin) {
+      if (!pin) return;
+
+      console.log("Connecting as receiver to room:", pin);
+
+      const ws2 = new PartySocket({
+        host: HOST,
+        room: pin,
+        party: PARTY
+      });
+
+      ws2.addEventListener('open', () => {
+        console.log("[Receiver] Connected, requesting session");
+        ws2.send(JSON.stringify({ type: "request_session" }));
+      });
+
+      ws2.addEventListener('message', (evt) => {
+        const msg = JSON.parse(evt.data);
+        console.log("[Receiver] got:", msg);
+        if (msg.type === "session_payload") {
+          status.textContent = `Received session: ${msg.payload.sessionId}`;
+        }
+      });
+
+      ws2.addEventListener('close', () => {
+        console.log("[Receiver] Connection closed");
+      });
+    }
+
+    joinByPin.onclick = () => joinToRoom(pinInput.value.trim());
+
+    // --- AUTO JOIN IF URL HAS ?pin= ---
+    const params = new URLSearchParams(window.location.search);
+    const urlPin = params.get("pin");
+    if (urlPin) {
+      pinInput.value = urlPin; // optional: prefill input
+      joinToRoom(urlPin);
+    }
+  </script>
+</body>
 </html>
