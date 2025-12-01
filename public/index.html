@@ -4,14 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PartyKit Session Transfer Test</title>
-  <style>
-    body { font-family: sans-serif; padding: 1rem; }
-    #qr { margin-top: 1rem; }
-    .hidden { display: none; }
-    input { padding: 0.3rem; }
-    button { padding: 0.4rem 0.7rem; margin-right: 0.5rem; }
-    #pinSection { margin-top: 1rem; }
-  </style>
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <h1>Session Transfer Test (PartyKit)</h1>
@@ -34,115 +27,7 @@
     </div>
   </div>
 
-  <script type="module">
-    import PartySocket from "https://cdn.jsdelivr.net/npm/partysocket/+esm";
-    import QRCode from "https://cdn.jsdelivr.net/npm/qrcode/+esm";
-
-    const HOST = "localhost:1999"; // PartyKit dev server
-    const PARTY = "main";       // remove if using default party
-
-    const generateBtn = document.getElementById('generate');
-    const showPinBtn = document.getElementById('showPinBtn');
-    const linkArea = document.getElementById('linkArea');
-    const joinUrlSpan = document.getElementById('joinUrl');
-    const qrCanvas = document.getElementById('qr');
-    const pinSection = document.getElementById('pinSection');
-    const pinInput = document.getElementById('pinInput');
-    const joinByPin = document.getElementById('joinByPin');
-    const status = document.getElementById('status');
-
-    let senderWs = null;
-    let myPin = null;
-
-    function randomPin() {
-      return Math.floor(100000 + Math.random() * 900000).toString();
-    }
-
-    // --- SENDER FLOW ---
-    generateBtn.onclick = async () => {
-      myPin = randomPin();
-      const url = `${location.origin}${location.pathname}?pin=${myPin}`;
-      joinUrlSpan.textContent = url;
-      linkArea.classList.remove('hidden');
-
-      await QRCode.toCanvas(qrCanvas, url);
-
-      console.log("Connecting as sender, room:", myPin);
-
-      if (senderWs) senderWs.close();
-      senderWs = new PartySocket({
-        host: HOST,
-        room: myPin,
-        party: PARTY
-      });
-
-      senderWs.addEventListener('open', () => {
-        console.log("[Sender] Connected to room:", myPin);
-      });
-
-      senderWs.addEventListener('message', (evt) => {
-        const msg = JSON.parse(evt.data);
-        console.log("[Sender] got message:", msg);
-
-        if (msg.type === "request_session") {
-          console.log("[Sender] sending session payload back");
-          senderWs.send(JSON.stringify({
-            type: "session_payload",
-            payload: { sessionId: "ABC-123-EXAMPLE" }
-          }));
-        }
-      });
-
-      senderWs.addEventListener('close', () => {
-        console.log("[Sender] Connection closed");
-      });
-    };
-
-    // --- RECEIVER FLOW ---
-    function joinToRoom(pin) {
-      if (!pin) return;
-
-      console.log("Connecting as receiver to room:", pin);
-
-      const ws2 = new PartySocket({
-        host: HOST,
-        room: pin,
-        party: PARTY
-      });
-
-      ws2.addEventListener('open', () => {
-        console.log("[Receiver] Connected, requesting session");
-        ws2.send(JSON.stringify({ type: "request_session" }));
-      });
-
-      ws2.addEventListener('message', (evt) => {
-        const msg = JSON.parse(evt.data);
-        console.log("[Receiver] got:", msg);
-        if (msg.type === "session_payload") {
-          status.textContent = `Received session: ${msg.payload.sessionId}`;
-        }
-      });
-
-      ws2.addEventListener('close', () => {
-        console.log("[Receiver] Connection closed");
-      });
-    }
-
-    joinByPin.onclick = () => joinToRoom(pinInput.value.trim());
-
-    // --- SHOW PIN INPUT ---
-    showPinBtn.onclick = () => {
-      pinSection.classList.remove('hidden');
-    };
-
-    // --- AUTO JOIN IF URL HAS ?pin= ---
-    const params = new URLSearchParams(window.location.search);
-    const urlPin = params.get("pin");
-    if (urlPin) {
-      pinSection.classList.remove('hidden'); // show input/status
-      pinInput.value = urlPin; // optional pre-fill
-      joinToRoom(urlPin);
-    }
-  </script>
+  <!-- Load client.ts as module -->
+  <script type="module" src="./dist/client.js"></script>
 </body>
 </html>

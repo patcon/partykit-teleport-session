@@ -1,40 +1,110 @@
-import "./styles.css";
+import PartySocket from "https://cdn.jsdelivr.net/npm/partysocket/+esm";
+import QRCode from "https://cdn.jsdelivr.net/npm/qrcode/+esm";
 
-import PartySocket from "partysocket";
+// Host and party configuration
+const HOST = "localhost:1999"; // PartyKit dev server
+const PARTY = "main";           // change if using a non-default party
 
-declare const PARTYKIT_HOST: string;
+// DOM elements
+const generateBtn = document.getElementById('generate') as HTMLButtonElement;
+const showPinBtn = document.getElementById('showPinBtn') as HTMLButtonElement;
+const linkArea = document.getElementById('linkArea') as HTMLDivElement;
+const joinUrlSpan = document.getElementById('joinUrl') as HTMLSpanElement;
+const qrCanvas = document.getElementById('qr') as HTMLCanvasElement;
+const pinSection = document.getElementById('pinSection') as HTMLDivElement;
+const pinInput = document.getElementById('pinInput') as HTMLInputElement;
+const joinByPin = document.getElementById('joinByPin') as HTMLButtonElement;
+const status = document.getElementById('status') as HTMLParagraphElement;
 
-let pingInterval: ReturnType<typeof setInterval>;
+let senderWs: PartySocket | null = null;
+let myPin: string | null = null;
 
-// Let's append all the messages we get into this DOM element
-const output = document.getElementById("app") as HTMLDivElement;
-
-// Helper function to add a new line to the DOM
-function add(text: string) {
-  output.appendChild(document.createTextNode(text));
-  output.appendChild(document.createElement("br"));
+function randomPin(): string {
+  return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-// A PartySocket is like a WebSocket, except it's a bit more magical.
-// It handles reconnection logic, buffering messages while it's offline, and more.
-const conn = new PartySocket({
-  host: PARTYKIT_HOST,
-  room: "my-new-room",
-});
+// --- SENDER FLOW ---
+generateBtn.onclick = async () => {
+  myPin = randomPin();
+  const url = `${location.origin}${location.pathname}?pin=${myPin}`;
+  joinUrlSpan.textContent = url;
+  linkArea.classList.remove('hidden');
 
-// You can even start sending messages before the connection is open!
-conn.addEventListener("message", (event) => {
-  add(`Received -> ${event.data}`);
-});
+  await QRCode.toCanvas(qrCanvas, url);
 
-// Let's listen for when the connection opens
-// And send a ping every 2 seconds right after
-conn.addEventListener("open", () => {
-  add("Connected!");
-  add("Sending a ping every 2 seconds...");
-  // TODO: make this more interesting / nice
-  clearInterval(pingInterval);
-  pingInterval = setInterval(() => {
-    conn.send("ping");
-  }, 1000);
-});
+  console.log("Connecting as sender, room:", myPin);
+
+  if (senderWs) senderWs.close();
+  senderWs = new PartySocket({
+    host: HOST,
+    room: myPin,
+    party: PARTY
+  });
+
+  senderWs.addEventListener('open', () => {
+    console.log("[Sender] Connected to room:", myPin);
+  });
+
+  senderWs.addEventListener('message', (evt) => {
+    const msg = JSON.parse(evt.data);
+    console.log("[Sender] got message:", msg);
+
+    if (msg.type === "request_session") {
+      console.log("[Sender] sending session payload back");
+      senderWs!.send(JSON.stringify({
+        type: "session_payload",
+        payload: { sessionId: "ABC-123-EXAMPLE" }
+      }));
+    }
+  });
+
+  senderWs.addEventListener('close', () => {
+    console.log("[Sender] Connection closed");
+  });
+};
+
+// --- RECEIVER FLOW ---
+function joinToRoom(pin: string) {
+  if (!pin) return;
+
+  console.log("Connecting as receiver to room:", pin);
+
+  const ws2 = new PartySocket({
+    host: HOST,
+    room: pin,
+    party: PARTY
+  });
+
+  ws2.addEventListener('open', () => {
+    console.log("[Receiver] Connected, requesting session");
+    ws2.send(JSON.stringify({ type: "request_session" }));
+  });
+
+  ws2.addEventListener('message', (evt) => {
+    const msg = JSON.parse(evt.data);
+    console.log("[Receiver] got:", msg);
+    if (msg.type === "session_payload") {
+      status.textContent = `Received session: ${msg.payload.sessionId}`;
+    }
+  });
+
+  ws2.addEventListener('close', () => {
+    console.log("[Receiver] Connection closed");
+  });
+}
+
+joinByPin.onclick = () => joinToRoom(pinInput.value.trim());
+
+// --- SHOW PIN INPUT ---
+showPinBtn.onclick = () => {
+  pinSection.classList.remove('hidden');
+};
+
+// --- AUTO JOIN IF URL HAS ?pin= ---
+const params = new URLSearchParams(window.location.search);
+const urlPin = params.get("pin");
+if (urlPin) {
+  pinSection.classList.remove('hidden'); // show input/status
+  pinInput.value = urlPin; // optional pre-fill
+  joinToRoom(urlPin);
+}
