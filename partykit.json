@@ -1,0 +1,10 @@
+{
+  "$schema": "https://www.partykit.io/schema.json",
+  "name": "partykit-teleport-session",
+  "main": "src/server.ts",
+  "compatibilityDate": "2025-12-01",
+  "serve": {
+    "path": "public",
+    "build": "src/client.ts"
+  }
+}
